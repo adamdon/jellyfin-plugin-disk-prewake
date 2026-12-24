@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Disk Pre-Wake</title>
+</head>
+<body>
+    <div id="DiskPreWakeConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <form id="DiskPreWakeConfigForm">
+                    <div class="sectionTitleContainer flex align-items-center">
+                        <h2 class="sectionTitle">Disk Pre-Wake</h2>
+                    </div>
+                    <p>Pre-wakes sleeping NAS hard drives when selected Jellyfin clients connect, letting RAID arrays spin up silently while you browse.</p>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="Enabled" name="Enabled" type="checkbox" is="emby-checkbox" />
+                            <span>Enable automatic disk pre-wake</span>
+                        </label>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TargetClients">Target Clients (comma-separated)</label>
+                        <input id="TargetClients" name="TargetClients" type="text" is="emby-input" />
+                        <div class="fieldDescription">Case-insensitive Jellyfin client names (e.g. <code>Wholphin</code>, <code>Android TV</code>). Use <code>*</code> to match all clients.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="WakePaths">Wake File Paths (one per line)</label>
+                        <textarea id="WakePaths" name="WakePaths" rows="3" class="emby-input" style="width: 100%; resize: vertical; font-family: monospace;"></textarea>
+                        <div class="fieldDescription">Read-only uncached files on each sleeping volume (e.g. <code>/media/.prewake.bin</code>). Create once with <code>dd if=/dev/urandom of=/path/.prewake.bin bs=4M count=1</code>.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="IdleThresholdMinutes">Idle Threshold (minutes)</label>
+                        <input id="IdleThresholdMinutes" name="IdleThresholdMinutes" type="number" is="emby-input" min="0" max="1440" />
+                        <div class="fieldDescription">Minimum minutes since last known disk activity before pre-waking. Set slightly below your NAS HDD sleep timer (e.g. 90 for a 2h standby). Set 0 to use cooldown only.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="CooldownSeconds">Cooldown (seconds)</label>
+                        <input id="CooldownSeconds" name="CooldownSeconds" type="number" is="emby-input" min="5" max="86400" />
+                        <div class="fieldDescription">Minimum seconds between wake attempts.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ReadSizeMegabytes">Read Size (MiB)</label>
+                        <input id="ReadSizeMegabytes" name="ReadSizeMegabytes" type="number" is="emby-input" min="1" max="64" />
+                        <div class="fieldDescription">Total megabytes read per wake file. Use at least 4 MiB for 4-disk RAID 5 arrays so every drive in the stripe wakes.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="ParallelReads">Parallel Reads</label>
+                        <input id="ParallelReads" name="ParallelReads" type="number" is="emby-input" min="1" max="16" />
+                        <div class="fieldDescription">Concurrent offset reads issued per wake file so RAID drives spin up in parallel instead of one by one.</div>
+                    </div>
+
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="WakeTimeoutSeconds">Wake Timeout (seconds)</label>
+                        <input id="WakeTimeoutSeconds" name="WakeTimeoutSeconds" type="number" is="emby-input" min="5" max="120" />
+                        <div class="fieldDescription">Timeout for a single wake attempt (recommended: 35s to outlast Linux's 30s SCSI timeout).</div>
+                    </div>
+
+                    <div>
+                        <button is="emby-button" type="submit" class="raised button-submit block emby-button">
+                            <span>Save</span>
+                        </button>
+                    </div>
+                </form>
+
+                <hr style="margin: 2em 0; opacity: 0.2;" />
+
+                <div class="verticalSection">
+                    <h3 class="sectionTitle">Live Status &amp; Diagnostics</h3>
+                    <div id="DiskPreWakeStatusBox" style="padding: 1em; border-radius: 6px; background: rgba(128, 128, 128, 0.12); font-family: monospace; white-space: pre-line; margin-bottom: 1em;">
+                        Loading status...
+                    </div>
+                    <button is="emby-button" type="button" id="TestWakeButton" class="raised emby-button">
+                        <span>Test Wake Now</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                var pluginUniqueId = '6a85167d-ef5b-437b-903b-33e2f5eb17d7';
+                var page = document.querySelector('#DiskPreWakeConfigPage');
+
+                function parseLines(text) {
+                    return (text || '')
+                        .split(/\r?\n/)
+                        .map(function (s) { return s.trim(); })
+                        .filter(function (s) { return s.length > 0; });
+                }
+
+                function parseCsv(text) {
+                    return (text || '')
+                        .split(',')
+                        .map(function (s) { return s.trim(); })
+                        .filter(function (s) { return s.length > 0; });
+                }
+
+                function formatStatus(status) {
+                    var lines = [
+                        'Enabled:            ' + (status.Enabled ? 'Yes' : 'No'),
+                        'Wake In Progress:   ' + (status.WakeInProgress ? 'Yes' : 'No'),
+                        'Total Wakes:        ' + (status.TotalWakeCount || 0),
+                        'Last Wake (UTC):    ' + (status.LastWakeUtc || 'Never'),
+                        'Last Duration:      ' + (status.LastWakeDurationMs !== null && status.LastWakeDurationMs !== undefined ? status.LastWakeDurationMs + ' ms' : 'N/A'),
+                        'Last Client:        ' + (status.LastWakeClient || 'N/A'),
+                        'Last Disk Activity: ' + (status.LastDiskActivityUtc || 'Unknown')
+                    ];
+                    if (status.LastError) {
+                        lines.push('Last Error:         ' + status.LastError);
+                    }
+                    return lines.join('\n');
+                }
+
+                function refreshStatus() {
+                    var box = page.querySelector('#DiskPreWakeStatusBox');
+                    return ApiClient.fetch({
+                        url: ApiClient.getUrl('DiskPreWake/Status'),
+                        type: 'GET',
+                        dataType: 'json'
+                    }).then(function (status) {
+                        box.textContent = formatStatus(status);
+                    }).catch(function (err) {
+                        box.textContent = 'Failed to load status: ' + (err && err.status ? 'HTTP ' + err.status : err);
+                    });
+                }
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
+                        page.querySelector('#Enabled').checked = !!config.Enabled;
+                        page.querySelector('#TargetClients').value = (config.TargetClients || []).join(', ');
+                        page.querySelector('#WakePaths').value = (config.WakePaths || []).join('\n');
+                        page.querySelector('#IdleThresholdMinutes').value = config.IdleThresholdMinutes;
+                        page.querySelector('#CooldownSeconds').value = config.CooldownSeconds;
+                        page.querySelector('#ReadSizeMegabytes').value = config.ReadSizeMegabytes;
+                        page.querySelector('#ParallelReads').value = config.ParallelReads;
+                        page.querySelector('#WakeTimeoutSeconds').value = config.WakeTimeoutSeconds;
+                        return refreshStatus();
+                    }).finally(function () {
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                page.querySelector('#DiskPreWakeConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
+                        config.Enabled = page.querySelector('#Enabled').checked;
+                        config.TargetClients = parseCsv(page.querySelector('#TargetClients').value);
+                        config.WakePaths = parseLines(page.querySelector('#WakePaths').value);
+                        config.IdleThresholdMinutes = parseInt(page.querySelector('#IdleThresholdMinutes').value, 10) || 0;
+                        config.CooldownSeconds = parseInt(page.querySelector('#CooldownSeconds').value, 10) || 120;
+                        config.ReadSizeMegabytes = parseInt(page.querySelector('#ReadSizeMegabytes').value, 10) || 4;
+                        config.ParallelReads = parseInt(page.querySelector('#ParallelReads').value, 10) || 4;
+                        config.WakeTimeoutSeconds = parseInt(page.querySelector('#WakeTimeoutSeconds').value, 10) || 35;
+
+                        return ApiClient.updatePluginConfiguration(pluginUniqueId, config);
+                    }).then(function (result) {
+                        Dashboard.processPluginConfigurationUpdateResult(result);
+                        return refreshStatus();
+                    });
+                    return false;
+                });
+
+                page.querySelector('#TestWakeButton').addEventListener('click', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.fetch({
+                        url: ApiClient.getUrl('DiskPreWake/Test'),
+                        type: 'POST',
+                        dataType: 'json'
+                    }).then(function (result) {
+                        Dashboard.hideLoadingMsg();
+                        if (result && result.Success) {
+                            Dashboard.alert('Woke ' + result.PathsWoken + ' path(s) (' + result.TotalBytesRead + ' bytes) in ' + result.DurationMs + ' ms.');
+                        } else {
+                            Dashboard.alert('Wake failed: ' + (result && result.Error ? result.Error : 'Unknown error'));
+                        }
+                        return refreshStatus();
+                    }).catch(function (err) {
+                        Dashboard.hideLoadingMsg();
+                        Dashboard.alert('Test wake request failed: ' + (err && err.status ? 'HTTP ' + err.status : err));
+                    });
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

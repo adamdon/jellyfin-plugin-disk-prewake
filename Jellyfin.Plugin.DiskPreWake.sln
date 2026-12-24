@@ -1,0 +1,48 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.DiskPreWake", "src\Jellyfin.Plugin.DiskPreWake\Jellyfin.Plugin.DiskPreWake.csproj", "{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Jellyfin.Plugin.DiskPreWake.Tests", "tests\Jellyfin.Plugin.DiskPreWake.Tests\Jellyfin.Plugin.DiskPreWake.Tests.csproj", "{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Debug|x64.Build.0 = Debug|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Debug|x86.Build.0 = Debug|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Release|x64.ActiveCfg = Release|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Release|x64.Build.0 = Release|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Release|x86.ActiveCfg = Release|Any CPU
+		{B2FE8F2B-B3CE-4957-B2BB-41932F116D82}.Release|x86.Build.0 = Release|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Debug|x64.Build.0 = Debug|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Debug|x86.Build.0 = Debug|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Release|x64.ActiveCfg = Release|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Release|x64.Build.0 = Release|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Release|x86.ActiveCfg = Release|Any CPU
+		{8CE5C06D-3A11-4A85-A64F-9DA673471CEA}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
