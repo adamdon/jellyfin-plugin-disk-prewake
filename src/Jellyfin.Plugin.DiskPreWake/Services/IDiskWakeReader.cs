@@ -12,7 +12,13 @@ public interface IDiskWakeReader
     /// <param name="path">Path to the wake file.</param>
     /// <param name="readSizeBytes">Total bytes to read.</param>
     /// <param name="parallelReads">Number of concurrent offset reads.</param>
+    /// <param name="autoCreate">If true, creates a random-byte wake file when missing and parent directory is writable.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Total bytes read.</returns>
-    Task<long> WakeAsync(string path, int readSizeBytes, int parallelReads, CancellationToken cancellationToken);
+    Task<long> WakeAsync(
+        string path,
+        int readSizeBytes,
+        int parallelReads,
+        bool autoCreate,
+        CancellationToken cancellationToken);
 }

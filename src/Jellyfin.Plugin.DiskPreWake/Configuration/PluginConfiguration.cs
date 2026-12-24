@@ -27,6 +27,12 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     public string[] WakePaths { get; set; } = ["/media/.prewake.bin"];
 
     /// <summary>
+    /// Gets or sets a value indicating whether to automatically create missing wake files
+    /// when their parent directory exists and is writable. Disable for strictly read-only media mounts.
+    /// </summary>
+    public bool AutoCreateWakeFile { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the number of megabytes to read from each wake file (clamped 1..64 MiB).
     /// </summary>
     public int ReadSizeMegabytes { get; set; } = 4;

@@ -17,6 +17,7 @@ public sealed class DiskWakeCoordinator : IDisposable
     private readonly IDiskWakeReader _reader;
     private readonly Func<PluginConfiguration> _configProvider;
     private readonly Func<bool> _hasActivePlayback;
+    private readonly Func<IReadOnlyList<string>> _getActiveClients;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<DiskWakeCoordinator> _logger;
     private readonly SemaphoreSlim _wakeLock = new(1, 1);
@@ -47,6 +48,12 @@ public sealed class DiskWakeCoordinator : IDisposable
             reader,
             () => Plugin.Instance?.Configuration ?? new PluginConfiguration(),
             () => sessionManager.Sessions.Any(static s => s.NowPlayingItem is not null),
+            () => sessionManager.Sessions
+                .Select(static s => s.Client)
+                .Where(static c => !string.IsNullOrWhiteSpace(c))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(static c => c, StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
             timeProvider,
             logger)
     {
@@ -58,10 +65,22 @@ public sealed class DiskWakeCoordinator : IDisposable
         Func<bool> hasActivePlayback,
         TimeProvider timeProvider,
         ILogger<DiskWakeCoordinator> logger)
+        : this(reader, configProvider, hasActivePlayback, static () => [], timeProvider, logger)
+    {
+    }
+
+    internal DiskWakeCoordinator(
+        IDiskWakeReader reader,
+        Func<PluginConfiguration> configProvider,
+        Func<bool> hasActivePlayback,
+        Func<IReadOnlyList<string>> getActiveClients,
+        TimeProvider timeProvider,
+        ILogger<DiskWakeCoordinator> logger)
     {
         _reader = reader;
         _configProvider = configProvider;
         _hasActivePlayback = hasActivePlayback;
+        _getActiveClients = getActiveClients;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -207,6 +226,7 @@ public sealed class DiskWakeCoordinator : IDisposable
     public WakeStatusSnapshot GetStatus()
     {
         PluginConfiguration config = _configProvider();
+        IReadOnlyList<string> activeClients = _getActiveClients();
         lock (_stateLock)
         {
             return new WakeStatusSnapshot(
@@ -217,7 +237,8 @@ public sealed class DiskWakeCoordinator : IDisposable
                 LastWakeClient: _lastWakeClient,
                 LastDiskActivityUtc: _lastDiskActivityUtc,
                 TotalWakeCount: _totalWakeCount,
-                LastError: _lastError);
+                LastError: _lastError,
+                ActiveClients: activeClients);
         }
     }
 
@@ -272,7 +293,7 @@ public sealed class DiskWakeCoordinator : IDisposable
         try
         {
             Task<long>[] wakeTasks = paths
-                .Select(path => _reader.WakeAsync(path, readSizeBytes, parallelReads, timeoutCts.Token))
+                .Select(path => _reader.WakeAsync(path, readSizeBytes, parallelReads, config.AutoCreateWakeFile, timeoutCts.Token))
                 .ToArray();
 
             long[] bytesReadPerPath = await Task.WhenAll(wakeTasks).ConfigureAwait(false);

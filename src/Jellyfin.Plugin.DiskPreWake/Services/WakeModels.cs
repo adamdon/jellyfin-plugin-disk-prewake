@@ -40,6 +40,7 @@ public sealed record WakeResult(
 /// <param name="LastDiskActivityUtc">UTC timestamp of the last recorded disk activity (wake or playback).</param>
 /// <param name="TotalWakeCount">Total successful wakes since server startup.</param>
 /// <param name="LastError">Most recent wake error message, if any.</param>
+/// <param name="ActiveClients">Distinct client names currently seen in Jellyfin sessions.</param>
 public sealed record WakeStatusSnapshot(
     bool Enabled,
     bool WakeInProgress,
@@ -48,4 +49,5 @@ public sealed record WakeStatusSnapshot(
     string? LastWakeClient,
     DateTimeOffset? LastDiskActivityUtc,
     long TotalWakeCount,
-    string? LastError);
+    string? LastError,
+    IReadOnlyList<string> ActiveClients);

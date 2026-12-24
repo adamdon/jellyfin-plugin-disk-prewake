@@ -13,12 +13,13 @@ public sealed class DiskWakeCoordinatorTests
 
     private static (DiskWakeCoordinator Coordinator, IDiskWakeReader Reader, FakeTimeProvider Clock, PluginConfiguration Config) CreateSut(
         PluginConfiguration? config = null,
-        Func<bool>? hasActivePlayback = null)
+        Func<bool>? hasActivePlayback = null,
+        Func<IReadOnlyList<string>>? getActiveClients = null)
     {
         PluginConfiguration cfg = config ?? new PluginConfiguration();
         var reader = Substitute.For<IDiskWakeReader>();
         reader
-            .WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<long>(call.ArgAt<int>(1)));
 
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 24, 21, 0, 0, TimeSpan.Zero));
@@ -26,6 +27,7 @@ public sealed class DiskWakeCoordinatorTests
             reader,
             () => cfg,
             hasActivePlayback ?? (() => false),
+            getActiveClients ?? (static () => ["Jellyfin Web", "Wholphin"]),
             clock,
             NullLogger<DiskWakeCoordinator>.Instance);
 
@@ -48,13 +50,14 @@ public sealed class DiskWakeCoordinatorTests
             Assert.Equal(1, result.PathsWoken);
             Assert.Null(result.Error);
 
-            await reader.Received(1).WakeAsync("/media/.prewake.bin", FourMiB, 4, Arg.Any<CancellationToken>());
+            await reader.Received(1).WakeAsync("/media/.prewake.bin", FourMiB, 4, true, Arg.Any<CancellationToken>());
 
             WakeStatusSnapshot status = sut.GetStatus();
             Assert.Equal(1, status.TotalWakeCount);
             Assert.Equal("Wholphin", status.LastWakeClient);
             Assert.Equal(clock.GetUtcNow(), status.LastWakeUtc);
             Assert.Equal(clock.GetUtcNow(), status.LastDiskActivityUtc);
+            Assert.Equal(["Jellyfin Web", "Wholphin"], status.ActiveClients);
             Assert.Null(status.LastError);
         }
     }
@@ -104,7 +107,7 @@ public sealed class DiskWakeCoordinatorTests
             Assert.False(disabled.Executed);
             Assert.Equal("Disabled", disabled.SkippedReason);
 
-            await reader.DidNotReceiveWithAnyArgs().WakeAsync(default!, default, default, default);
+            await reader.DidNotReceiveWithAnyArgs().WakeAsync(default!, default, default, default, default);
         }
     }
 
@@ -114,17 +117,14 @@ public sealed class DiskWakeCoordinatorTests
         var (sut, reader, clock, _) = CreateSut(new PluginConfiguration { IdleThresholdMinutes = 90, CooldownSeconds = 10 });
         using (sut)
         {
-            // Playback ends at t = 0
             sut.RecordDiskActivity();
 
-            // User browses at t = 60m -> skipped, must NOT reset lastDiskActivityUtc to 60m
             clock.Advance(TimeSpan.FromMinutes(60));
             WakeResult skipped = await sut.TryWakeAsync(
                 new WakeTrigger("Wholphin", "TV", "SessionControllerConnected"),
                 CancellationToken.None);
             Assert.False(skipped.Executed);
 
-            // User opens again at t = 95m (35m after browse, 95m after playback) -> MUST wake!
             clock.Advance(TimeSpan.FromMinutes(35));
             WakeResult woken = await sut.TryWakeAsync(
                 new WakeTrigger("Wholphin", "TV", "SessionControllerConnected"),
@@ -132,7 +132,7 @@ public sealed class DiskWakeCoordinatorTests
             Assert.True(woken.Executed);
             Assert.True(woken.Success);
 
-            await reader.Received(1).WakeAsync("/media/.prewake.bin", FourMiB, 4, Arg.Any<CancellationToken>());
+            await reader.Received(1).WakeAsync("/media/.prewake.bin", FourMiB, 4, true, Arg.Any<CancellationToken>());
         }
     }
 
@@ -159,7 +159,7 @@ public sealed class DiskWakeCoordinatorTests
                 CancellationToken.None);
             Assert.True(third.Executed);
 
-            await reader.Received(2).WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+            await reader.Received(2).WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
         }
     }
 
@@ -177,7 +177,6 @@ public sealed class DiskWakeCoordinatorTests
             Assert.Equal("Active playback in progress", duringPlay.SkippedReason);
             Assert.Equal(clock.GetUtcNow(), sut.GetStatus().LastDiskActivityUtc);
 
-            // Playback stops; 10m later drives are still spinning so still skipped
             playing = false;
             clock.Advance(TimeSpan.FromMinutes(10));
             WakeResult shortlyAfter = await sut.TryWakeAsync(
@@ -185,7 +184,7 @@ public sealed class DiskWakeCoordinatorTests
                 CancellationToken.None);
             Assert.False(shortlyAfter.Executed);
 
-            await reader.DidNotReceiveWithAnyArgs().WakeAsync(default!, default, default, default);
+            await reader.DidNotReceiveWithAnyArgs().WakeAsync(default!, default, default, default, default);
         }
     }
 
@@ -195,7 +194,7 @@ public sealed class DiskWakeCoordinatorTests
         var gate = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
         var reader = Substitute.For<IDiskWakeReader>();
         reader
-            .WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => gate.Task);
 
         using var sut = new DiskWakeCoordinator(
@@ -210,14 +209,13 @@ public sealed class DiskWakeCoordinatorTests
             .Select(_ => Task.Run(() => sut.TryWakeAsync(trigger, CancellationToken.None)))
             .ToArray();
 
-        // Give concurrent tasks a moment to contend on the single-flight lock, then release the wake.
         await Task.Delay(50);
         gate.SetResult(FourMiB);
 
         WakeResult[] results = await Task.WhenAll(calls);
         Assert.Equal(1, results.Count(r => r.Executed));
         Assert.Equal(19, results.Count(r => !r.Executed));
-        await reader.Received(1).WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await reader.Received(1).WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -225,7 +223,7 @@ public sealed class DiskWakeCoordinatorTests
     {
         var (sut, reader, clock, _) = CreateSut(new PluginConfiguration { CooldownSeconds = 120 });
         reader
-            .WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns<Task<long>>(_ => Task.FromException<long>(new FileNotFoundException("Missing wake file")));
 
         using (sut)
@@ -243,7 +241,6 @@ public sealed class DiskWakeCoordinatorTests
             Assert.Null(status.LastDiskActivityUtc);
             Assert.Contains("Missing wake file", status.LastError, StringComparison.Ordinal);
 
-            // Immediate retry within cooldown is skipped so logs aren't spammed
             clock.Advance(TimeSpan.FromSeconds(30));
             WakeResult retry = await sut.TryWakeAsync(
                 new WakeTrigger("Wholphin", "TV", "SessionControllerConnected"),
@@ -253,11 +250,12 @@ public sealed class DiskWakeCoordinatorTests
     }
 
     [Fact]
-    public async Task ForceWakeAsync_BypassesIdleAndCooldownAndWakesMultiplePaths()
+    public async Task ForceWakeAsync_BypassesIdleAndCooldownAndPassesAutoCreateFlag()
     {
         var config = new PluginConfiguration
         {
             Enabled = false,
+            AutoCreateWakeFile = false,
             WakePaths = ["/media/.prewake.bin", "/games/.prewake.bin", "/media/.prewake.bin"]
         };
         var (sut, reader, _, _) = CreateSut(config);
@@ -271,8 +269,8 @@ public sealed class DiskWakeCoordinatorTests
             Assert.Equal(2, manual.PathsWoken);
             Assert.Equal(FourMiB * 2L, manual.TotalBytesRead);
 
-            await reader.Received(1).WakeAsync("/media/.prewake.bin", FourMiB, 4, Arg.Any<CancellationToken>());
-            await reader.Received(1).WakeAsync("/games/.prewake.bin", FourMiB, 4, Arg.Any<CancellationToken>());
+            await reader.Received(1).WakeAsync("/media/.prewake.bin", FourMiB, 4, false, Arg.Any<CancellationToken>());
+            await reader.Received(1).WakeAsync("/games/.prewake.bin", FourMiB, 4, false, Arg.Any<CancellationToken>());
         }
     }
 }

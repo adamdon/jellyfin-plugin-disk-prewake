@@ -24,13 +24,21 @@
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="TargetClients">Target Clients (comma-separated)</label>
                         <input id="TargetClients" name="TargetClients" type="text" is="emby-input" />
-                        <div class="fieldDescription">Case-insensitive Jellyfin client names (e.g. <code>Wholphin</code>, <code>Android TV</code>). Use <code>*</code> to match all clients.</div>
+                        <div class="fieldDescription">Case-insensitive Jellyfin client names (e.g. <code>Wholphin</code>, <code>Android TV</code>). Use <code>*</code> to match all clients. See <strong>Active Clients</strong> below to verify exact names.</div>
                     </div>
 
                     <div class="inputContainer">
                         <label class="inputLabel inputLabelUnfocused" for="WakePaths">Wake File Paths (one per line)</label>
                         <textarea id="WakePaths" name="WakePaths" rows="3" class="emby-input" style="width: 100%; resize: vertical; font-family: monospace;"></textarea>
-                        <div class="fieldDescription">Read-only uncached files on each sleeping volume (e.g. <code>/media/.prewake.bin</code>). Create once with <code>dd if=/dev/urandom of=/path/.prewake.bin bs=4M count=1</code>.</div>
+                        <div class="fieldDescription">Uncached file path on each sleeping volume (e.g. <code>/media/.prewake.bin</code>), placed outside library subfolders so media scans ignore it.</div>
+                    </div>
+
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label class="emby-checkbox-label">
+                            <input id="AutoCreateWakeFile" name="AutoCreateWakeFile" type="checkbox" is="emby-checkbox" />
+                            <span>Auto-create wake file if missing</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription">Automatically writes a random-byte wake file once if the parent folder exists and is writable. Disable if your media volume is mounted read-only (<code>:ro</code>).</div>
                     </div>
 
                     <div class="inputContainer">
@@ -77,9 +85,14 @@
                     <div id="DiskPreWakeStatusBox" style="padding: 1em; border-radius: 6px; background: rgba(128, 128, 128, 0.12); font-family: monospace; white-space: pre-line; margin-bottom: 1em;">
                         Loading status...
                     </div>
-                    <button is="emby-button" type="button" id="TestWakeButton" class="raised emby-button">
-                        <span>Test Wake Now</span>
-                    </button>
+                    <div style="display: flex; gap: 0.75em; flex-wrap: wrap;">
+                        <button is="emby-button" type="button" id="TestWakeButton" class="raised emby-button">
+                            <span>Test Wake Now</span>
+                        </button>
+                        <button is="emby-button" type="button" id="RefreshStatusButton" class="raised emby-button">
+                            <span>Refresh Status</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -104,9 +117,13 @@
                 }
 
                 function formatStatus(status) {
+                    var activeClients = (status.ActiveClients && status.ActiveClients.length)
+                        ? status.ActiveClients.join(', ')
+                        : 'None';
                     var lines = [
                         'Enabled:            ' + (status.Enabled ? 'Yes' : 'No'),
                         'Wake In Progress:   ' + (status.WakeInProgress ? 'Yes' : 'No'),
+                        'Active Clients:     ' + activeClients,
                         'Total Wakes:        ' + (status.TotalWakeCount || 0),
                         'Last Wake (UTC):    ' + (status.LastWakeUtc || 'Never'),
                         'Last Duration:      ' + (status.LastWakeDurationMs !== null && status.LastWakeDurationMs !== undefined ? status.LastWakeDurationMs + ' ms' : 'N/A'),
@@ -136,6 +153,7 @@
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
                         page.querySelector('#Enabled').checked = !!config.Enabled;
+                        page.querySelector('#AutoCreateWakeFile').checked = config.AutoCreateWakeFile !== false;
                         page.querySelector('#TargetClients').value = (config.TargetClients || []).join(', ');
                         page.querySelector('#WakePaths').value = (config.WakePaths || []).join('\n');
                         page.querySelector('#IdleThresholdMinutes').value = config.IdleThresholdMinutes;
@@ -154,6 +172,7 @@
                     Dashboard.showLoadingMsg();
                     ApiClient.getPluginConfiguration(pluginUniqueId).then(function (config) {
                         config.Enabled = page.querySelector('#Enabled').checked;
+                        config.AutoCreateWakeFile = page.querySelector('#AutoCreateWakeFile').checked;
                         config.TargetClients = parseCsv(page.querySelector('#TargetClients').value);
                         config.WakePaths = parseLines(page.querySelector('#WakePaths').value);
                         config.IdleThresholdMinutes = parseInt(page.querySelector('#IdleThresholdMinutes').value, 10) || 0;
@@ -166,6 +185,9 @@
                     }).then(function (result) {
                         Dashboard.processPluginConfigurationUpdateResult(result);
                         return refreshStatus();
+                    }).catch(function (err) {
+                        Dashboard.hideLoadingMsg();
+                        Dashboard.alert('Failed to save configuration: ' + (err && err.status ? 'HTTP ' + err.status : err));
                     });
                     return false;
                 });
@@ -188,6 +210,10 @@
                         Dashboard.hideLoadingMsg();
                         Dashboard.alert('Test wake request failed: ' + (err && err.status ? 'HTTP ' + err.status : err));
                     });
+                });
+
+                page.querySelector('#RefreshStatusButton').addEventListener('click', function () {
+                    refreshStatus();
                 });
             })();
         </script>

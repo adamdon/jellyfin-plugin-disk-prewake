@@ -17,7 +17,7 @@ public sealed class DiskPreWakeHostedServiceTests
         var wakeCompleted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reader = Substitute.For<IDiskWakeReader>();
         reader
-            .WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .WakeAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 wakeCompleted.TrySetResult();
@@ -46,7 +46,7 @@ public sealed class DiskPreWakeHostedServiceTests
             new SessionEventArgs { SessionInfo = new SessionInfo(sessionManager, NullLogger.Instance) { Client = "Jellyfin Web" } });
 
         await Task.Delay(50);
-        await reader.DidNotReceiveWithAnyArgs().WakeAsync(default!, default, default, default);
+        await reader.DidNotReceiveWithAnyArgs().WakeAsync(default!, default, default, default, default);
 
         // Wholphin connects -> triggers wake immediately
         sessionManager.SessionControllerConnected += Raise.EventWith(
@@ -61,7 +61,7 @@ public sealed class DiskPreWakeHostedServiceTests
     }
 
     [Fact]
-    public async Task PlaybackStopped_UpdatesLastDiskActivityAcrossAllClients()
+    public async Task PlaybackProgressAndStopped_UpdateLastDiskActivityAcrossAllClients()
     {
         var reader = Substitute.For<IDiskWakeReader>();
         var sessionManager = Substitute.For<ISessionManager>();
@@ -81,6 +81,13 @@ public sealed class DiskPreWakeHostedServiceTests
 
         await service.StartAsync(CancellationToken.None);
 
+        sessionManager.PlaybackProgress += Raise.EventWith(
+            sessionManager,
+            new PlaybackProgressEventArgs());
+
+        Assert.Equal(clock.GetUtcNow(), coordinator.GetStatus().LastDiskActivityUtc);
+
+        clock.Advance(TimeSpan.FromMinutes(15));
         sessionManager.PlaybackStopped += Raise.EventWith(
             sessionManager,
             new PlaybackStopEventArgs());
@@ -94,7 +101,7 @@ public sealed class DiskPreWakeHostedServiceTests
             new SessionEventArgs { SessionInfo = new SessionInfo(sessionManager, NullLogger.Instance) { Client = "Wholphin" } });
 
         await Task.Delay(100);
-        await reader.DidNotReceiveWithAnyArgs().WakeAsync(default!, default, default, default);
+        await reader.DidNotReceiveWithAnyArgs().WakeAsync(default!, default, default, default, default);
 
         await service.StopAsync(CancellationToken.None);
     }

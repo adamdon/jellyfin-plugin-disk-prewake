@@ -6,7 +6,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Jellyfin.Plugin.DiskPreWake.Services;
 
 /// <summary>
-/// Safe, read-only Linux disk wake reader using <c>posix_fadvise(POSIX_FADV_DONTNEED)</c>
+/// Safe Linux disk wake reader using <c>posix_fadvise(POSIX_FADV_DONTNEED)</c>
 /// plus parallel <see cref="RandomAccess"/> slices so multi-disk RAID stripes spin up concurrently.
 /// </summary>
 public sealed class LinuxDiskWakeReader : IDiskWakeReader
@@ -30,17 +30,13 @@ public sealed class LinuxDiskWakeReader : IDiskWakeReader
         string path,
         int readSizeBytes,
         int parallelReads,
+        bool autoCreate,
         CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(readSizeBytes);
 
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException(
-                $"Wake file not found at '{path}'. Create a 4 MiB random file first (e.g. dd if=/dev/urandom of={path} bs=4M count=1).",
-                path);
-        }
+        EnsureWakeFileExists(path, readSizeBytes, autoCreate, cancellationToken);
 
         using SafeFileHandle handle = File.OpenHandle(
             path,
@@ -53,7 +49,7 @@ public sealed class LinuxDiskWakeReader : IDiskWakeReader
         if (fileLength <= 0)
         {
             throw new InvalidOperationException(
-                $"Wake file '{path}' is empty. Populate it with non-zero bytes (e.g. 4 MiB from /dev/urandom).");
+                $"Wake file '{path}' is empty. Populate it with non-zero bytes (e.g. dd if=/dev/urandom of={path} bs=4M count=1).");
         }
 
         int totalToRead = (int)Math.Min(readSizeBytes, fileLength);
@@ -94,6 +90,96 @@ public sealed class LinuxDiskWakeReader : IDiskWakeReader
         finally
         {
             TryEvictPageCache(handle, path);
+        }
+    }
+
+    private void EnsureWakeFileExists(string path, int sizeBytes, bool autoCreate, CancellationToken cancellationToken)
+    {
+        var info = new FileInfo(path);
+        if (info.Exists && info.Length > 0)
+        {
+            return;
+        }
+
+        if (!autoCreate)
+        {
+            if (!info.Exists)
+            {
+                throw new FileNotFoundException(
+                    $"Wake file not found at '{path}'. Enable AutoCreateWakeFile or create it manually (e.g. dd if=/dev/urandom of={path} bs=4M count=1).",
+                    path);
+            }
+
+            throw new InvalidOperationException(
+                $"Wake file '{path}' is empty. Enable AutoCreateWakeFile or populate it with non-zero bytes.");
+        }
+
+        string? parentDir = Path.GetDirectoryName(path);
+        if (string.IsNullOrWhiteSpace(parentDir) || !Directory.Exists(parentDir))
+        {
+            throw new DirectoryNotFoundException(
+                $"Directory '{parentDir}' does not exist inside the Jellyfin container. Verify your volume mount and WakePaths setting.");
+        }
+
+        string tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            const int chunkSize = 256 * 1024;
+            byte[] chunk = ArrayPool<byte>.Shared.Rent(chunkSize);
+            try
+            {
+                using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, chunkSize))
+                {
+                    int remaining = sizeBytes;
+                    while (remaining > 0)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        int toWrite = Math.Min(remaining, chunkSize);
+                        Random.Shared.NextBytes(chunk.AsSpan(0, toWrite));
+                        stream.Write(chunk, 0, toWrite);
+                        remaining -= toWrite;
+                    }
+
+                    stream.Flush(flushToDisk: true);
+                    TryEvictPageCache(stream.SafeFileHandle, tempPath);
+                }
+
+                File.Move(tempPath, path, overwrite: true);
+                Log.WakeFileAutoCreated(_logger, sizeBytes, path);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(chunk);
+            }
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            TryDeleteQuietly(tempPath);
+            throw new IOException(
+                $"Wake file '{path}' could not be auto-created (mount may be read-only): {ex.Message} Create it manually with: dd if=/dev/urandom of={path} bs=4M count=1",
+                ex);
+        }
+        catch
+        {
+            TryDeleteQuietly(tempPath);
+            throw;
+        }
+    }
+
+    private static void TryDeleteQuietly(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
         }
     }
 

@@ -47,6 +47,7 @@ public sealed class DiskPreWakeHostedService : BackgroundService
         _sessionManager.SessionStarted += OnSessionStarted;
         _sessionManager.SessionActivity += OnSessionActivity;
         _sessionManager.PlaybackStart += OnPlaybackEvent;
+        _sessionManager.PlaybackProgress += OnPlaybackEvent;
         _sessionManager.PlaybackStopped += OnPlaybackStopped;
 
         Log.ListeningForSessionEvents(_logger);
@@ -60,6 +61,7 @@ public sealed class DiskPreWakeHostedService : BackgroundService
         _sessionManager.SessionStarted -= OnSessionStarted;
         _sessionManager.SessionActivity -= OnSessionActivity;
         _sessionManager.PlaybackStart -= OnPlaybackEvent;
+        _sessionManager.PlaybackProgress -= OnPlaybackEvent;
         _sessionManager.PlaybackStopped -= OnPlaybackStopped;
 
         _wakeChannel.Writer.TryComplete();

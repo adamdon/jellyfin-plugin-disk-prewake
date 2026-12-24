@@ -22,6 +22,9 @@ internal static partial class Log
     [LoggerMessage(Level = LogLevel.Warning, Message = "DiskPreWake: Failed to wake storage for client \"{Client}\" via {Source} after {ElapsedMs} ms: {Error}")]
     public static partial void WakeFailed(ILogger logger, Exception exception, string client, string source, long elapsedMs, string error);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "DiskPreWake: Auto-created {SizeBytes}-byte wake file at '{Path}'.")]
+    public static partial void WakeFileAutoCreated(ILogger logger, long sizeBytes, string path);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "DiskPreWake: posix_fadvise(POSIX_FADV_DONTNEED) returned errno {ErrorCode} for '{Path}'.")]
     public static partial void PosixFadviseFailed(ILogger logger, int errorCode, string path);
 

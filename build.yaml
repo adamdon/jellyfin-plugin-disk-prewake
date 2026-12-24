@@ -1,12 +1,12 @@
 ---
 name: "Disk Pre-Wake"
 guid: "6a85167d-ef5b-437b-903b-33e2f5eb17d7"
-version: "1.0.0.0"
+version: "1.1.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 owner: "adamdon"
 overview: "Pre-wakes sleeping NAS hard drives when selected Jellyfin clients connect."
-description: >
+description: >-
   Eliminates cold-start playback timeouts on sleeping NAS hard drives by
   performing a lightweight, uncached parallel disk read the moment configured
   clients connect to Jellyfin, allowing RAID arrays to spin up silently while
@@ -15,4 +15,6 @@ category: "General"
 artifacts:
   - "Jellyfin.Plugin.DiskPreWake.dll"
 changelog: |-
-  - Initial release targeting Jellyfin 12.4 (.NET 10).
+  - Auto-create missing wake files (atomic random-byte write when parent mount exists and is writable; opt-out checkbox for read-only mounts).
+  - Track PlaybackProgress in addition to PlaybackStart/Stopped so mid-movie client crashes keep the idle-gap clock accurate.
+  - Display currently connected Active Clients and a Refresh Status button in the Dashboard Diagnostics panel.
