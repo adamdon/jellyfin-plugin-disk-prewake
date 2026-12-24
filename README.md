@@ -43,7 +43,7 @@ dd if=/dev/urandom of=/path/to/hdd/media/.prewake.bin bs=4M count=1
 2. Name: `Disk Pre-Wake`
 3. Repository URL:
    ```text
-   https://adamdon.github.io/jellyfin-plugin-disk-prewake/manifest.json
+   https://raw.githubusercontent.com/adamdon/jellyfin-plugin-disk-prewake/gh-pages/manifest.json
    ```
 4. Go to **Plugins → Catalog**, install **Disk Pre-Wake**, and restart Jellyfin.
 
@@ -99,8 +99,6 @@ Tag and push (GitHub Actions runs all tests, packages the `.zip` via `jprm`, pub
 git tag v1.0.0
 git push origin v1.0.0
 ```
-
-*(One-time GitHub repo setup: enable **Settings → Pages → Deploy from a branch → `gh-pages` / `(root)`** after the first release runs.)*
 
 ---
 
