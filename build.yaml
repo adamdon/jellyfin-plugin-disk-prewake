@@ -1,10 +1,11 @@
 ---
 name: "Disk Pre-Wake"
 guid: "6a85167d-ef5b-437b-903b-33e2f5eb17d7"
-version: "1.1.0.0"
+version: "1.2.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 owner: "adamdon"
+imageUrl: "https://raw.githubusercontent.com/adamdon/jellyfin-plugin-disk-prewake/main/docs/icon.png"
 overview: "Pre-wakes sleeping NAS hard drives when selected Jellyfin clients connect."
 description: >-
   Eliminates cold-start playback timeouts on sleeping NAS hard drives by
@@ -15,6 +16,6 @@ category: "General"
 artifacts:
   - "Jellyfin.Plugin.DiskPreWake.dll"
 changelog: |-
-  - Auto-create missing wake files (atomic random-byte write when parent mount exists and is writable; opt-out checkbox for read-only mounts).
-  - Track PlaybackProgress in addition to PlaybackStart/Stopped so mid-movie client crashes keep the idle-gap clock accurate.
-  - Display currently connected Active Clients and a Refresh Status button in the Dashboard Diagnostics panel.
+  - Broadened default TargetClients to ["Android TV", "Wholphin"] for new installs (existing saved configs unchanged).
+  - Added official plugin catalog icon.
+  - Cleaned up duplicate quotation marks in structured log messages.

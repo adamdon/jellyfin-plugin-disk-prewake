@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#171926"/>
+      <stop offset="100%" stop-color="#0C0E16"/>
+    </linearGradient>
+    <linearGradient id="jf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#AA5CC3"/>
+      <stop offset="100%" stop-color="#00A4DC"/>
+    </linearGradient>
+    <linearGradient id="jfSoft" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#AA5CC3" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#00A4DC" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="arcTopRight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00A4DC" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#00A4DC" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#6FE3FF" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="arcTopLeft" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#AA5CC3" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#AA5CC3" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#E08CFF" stop-opacity="1"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Dark rounded square base -->
+  <rect x="0" y="0" width="512" height="512" rx="96" fill="url(#bg)"/>
+  <rect x="8" y="8" width="496" height="496" rx="88" fill="none" stroke="url(#jf)" stroke-opacity="0.22" stroke-width="3"/>
+
+  <!-- Subtle outer ambient glow -->
+  <circle cx="264" cy="248" r="146" fill="url(#jfSoft)" filter="url(#glow)"/>
+
+  <!-- Clean spin-up motion arcs (top-right and bottom-right, clear of actuator arm) -->
+  <path d="M 278 64 A 184 184 0 0 1 444 210" fill="none" stroke="url(#arcTopRight)" stroke-width="14" stroke-linecap="round"/>
+  <path d="M 80 232 A 184 184 0 0 1 176 86" fill="none" stroke="url(#arcTopLeft)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Main HDD platter -->
+  <circle cx="264" cy="248" r="144" fill="#131624" stroke="url(#jf)" stroke-width="16"/>
+  <!-- Subtle concentric data tracks -->
+  <circle cx="264" cy="248" r="112" fill="none" stroke="url(#jf)" stroke-opacity="0.28" stroke-width="4" stroke-dasharray="36 18"/>
+  <circle cx="264" cy="248" r="82" fill="none" stroke="url(#jf)" stroke-opacity="0.22" stroke-width="3"/>
+
+  <!-- Center spindle hub with Jellyfin play glyph -->
+  <circle cx="264" cy="248" r="50" fill="#0F111A" stroke="url(#jf)" stroke-width="10"/>
+  <polygon points="251,228 251,268 287,248" fill="url(#jf)" stroke="url(#jf)" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Sleek tapered HDD actuator arm with clean dark separation where it crosses the platter rim -->
+  <path d="M 110 388 L 194 316 L 210 334 L 138 416 Z" fill="#0F111A" stroke="#0F111A" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M 116 392 L 196 320 L 208 332 L 136 410 Z" fill="url(#jf)"/>
+  <circle cx="122" cy="402" r="25" fill="#0F111A" stroke="url(#jf)" stroke-width="10"/>
+  <circle cx="122" cy="402" r="8" fill="#AA5CC3"/>
+</svg>

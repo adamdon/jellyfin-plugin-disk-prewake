@@ -18,7 +18,7 @@ public sealed class PluginConfiguration : BasePluginConfiguration
     /// Include <c>*</c> to match all clients.
     /// </summary>
     [SuppressMessage("Performance", "CA1819:Properties should not return arrays", Justification = "XML serialization in Jellyfin plugins requires mutable arrays to avoid list duplication on deserialization.")]
-    public string[] TargetClients { get; set; } = ["Wholphin"];
+    public string[] TargetClients { get; set; } = ["Android TV", "Wholphin"];
 
     /// <summary>
     /// Gets or sets the file paths to read (read-only, uncached) in order to spin up sleeping drives.

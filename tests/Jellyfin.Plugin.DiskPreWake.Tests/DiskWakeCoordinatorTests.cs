@@ -63,6 +63,8 @@ public sealed class DiskWakeCoordinatorTests
     }
 
     [Theory]
+    [InlineData("Android TV", true)]
+    [InlineData("android tv", true)]
     [InlineData("Wholphin", true)]
     [InlineData("wholphin", true)]
     [InlineData("  WHOLPHIN  ", true)]
